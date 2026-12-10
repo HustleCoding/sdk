@@ -747,8 +747,7 @@ export interface FlowConfig extends FlowCallbacks {
    * Tags the session as live, test, or sandbox. Use `'test'` from staging so
    * your dashboard can filter out non-production traffic, or `'sandbox'` when
    * the org is connected to a Stripe Sandbox. Defaults to `'live'`.
-   * In token mode the mode is encoded in the signed token and overrides
-   * this field.
+   * In token mode the token's mode overrides this field.
    */
   mode?: Mode
   /**
@@ -824,7 +823,7 @@ export interface CancelFlowProps extends FlowCallbacks {
   session?: string
   steps?: Step[]
   apiBaseUrl?: string
-  /** See FlowConfig.mode. Ignored in token mode (the token is authoritative). */
+  /** See FlowConfig.mode. Ignored in token mode; the token's mode takes precedence. */
   mode?: Mode
   /** See FlowConfig.i18n. */
   i18n?: I18nConfig

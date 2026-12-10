@@ -119,9 +119,17 @@ export function useCancelFlowMachine(config: FlowConfig): CancelFlowMachineHandl
     if (!config.session) return
     setLoadError(null)
     setIsLoading(true)
+    let creds: ReturnType<typeof decodeSessionToken>
+    let api: ChurnkeyApi
+    try {
+      creds = decodeSessionToken(config.session)
+      api = new ChurnkeyApi(creds, config.apiBaseUrl, callbacksRef.current.stackedOffers)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err : new Error(String(err)))
+      setIsLoading(false)
+      return
+    }
     let cancelled = false
-    const creds = decodeSessionToken(config.session)
-    const api = new ChurnkeyApi(creds, config.apiBaseUrl, callbacksRef.current.stackedOffers)
     // The server translates the flow into `language` when the org's Automatic
     // Translations cover it, and says so on the response. An explicit locale
     // is the chrome language regardless, so its pack goes on as soon as it

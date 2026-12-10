@@ -7,6 +7,19 @@ export const VERSION = '0.3.0'
 
 const DEFAULT_API_BASE = 'https://api.churnkey.co'
 const BULK_LIMIT = 100
+const TOKEN_SIGNATURE_VERSION = 'ck_token_v1'
+const TOKEN_SIGNING_KEY_LABEL = 'churnkey-session-token-v1'
+
+/**
+ * `g` = hex HMAC-SHA256(HMAC-SHA256(apiKey, 'churnkey-session-token-v1'),
+ * JSON.stringify(['ck_token_v1', a, c, s ?? null, m, t])). The derived key keeps `g`
+ * separate from `h`, a MAC over an arbitrary customerId with the raw API key.
+ */
+function canonicalTokenFields(p: Omit<TokenPayload, 'h' | 'g'>): string {
+  return JSON.stringify([TOKEN_SIGNATURE_VERSION, p.a, p.c, p.s ?? null, p.m, p.t])
+}
+
+type SignedTokenPayload = TokenPayload & { g: string }
 
 /**
  * Thrown when the Churnkey API answers with a non-2xx status, or with `verified: false`, which
@@ -88,11 +101,15 @@ export class Churnkey {
     return createHmac('sha256', this.apiKey).update(customerId).digest('hex')
   }
 
-  /** Create a session token for use with `<CancelFlow session={token} />`. */
+  /**
+   * Create a session token for use with `<CancelFlow session={token} />`.
+   * `h` signs only customerId; `g` covers every field with a separate derived key.
+   * The browser cannot verify either, and `g` has no effect until Churnkey's server verifies it.
+   */
   createToken(params: CreateTokenParams): string {
     if (!params.customerId) throw new Error('customerId is required')
 
-    const payload: TokenPayload = {
+    const unsigned: Omit<TokenPayload, 'g'> = {
       a: this.appId,
       c: params.customerId,
       h: this.authHash(params.customerId),
@@ -101,10 +118,16 @@ export class Churnkey {
     }
 
     if (params.subscriptionId) {
-      payload.s = params.subscriptionId
+      unsigned.s = params.subscriptionId
     }
 
-    const json = JSON.stringify(payload)
+    const signingKey = createHmac('sha256', this.apiKey).update(TOKEN_SIGNING_KEY_LABEL).digest()
+    const signed: SignedTokenPayload = {
+      ...unsigned,
+      g: createHmac('sha256', signingKey).update(canonicalTokenFields(unsigned)).digest('hex'),
+    }
+
+    const json = JSON.stringify(signed)
     const encoded = Buffer.from(json).toString('base64url')
     return `ck_${encoded}`
   }

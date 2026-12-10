@@ -944,8 +944,8 @@ export class CancelFlowMachine {
     const customAttributes = this.customerAttributes
       ? { ...direct?.customAttributes, ...this.customerAttributes }
       : direct?.customAttributes
-    // Token identifies the customer authoritatively; direct data fills in
-    // extras (email, plan, metadata) but never overrides id/subscriptionId.
+    // Token customerId and subscriptionId take precedence over direct data,
+    // which fills in extras (email, plan, metadata).
     if (this.creds) {
       return { ...direct, customAttributes, id: this.creds.customerId, subscriptionId: this.creds.subscriptionId }
     }
@@ -970,7 +970,7 @@ export class CancelFlowMachine {
       presentedOffers: this.presentedOffers,
       stepsViewed: this.stepsViewed,
       customStepResults: Object.keys(this.customStepResults).length > 0 ? this.customStepResults : undefined,
-      // Token's signed mode wins — the client can't override it.
+      // Token mode overrides the `mode` prop. The value comes from the token, which the browser can edit; Churnkey's server must verify it.
       mode: toApiMode(this.creds?.mode ?? this.configMode),
       provider: this.isTokenMode() ? undefined : 'sdk-react',
       embedVersion: 'sdk-react',

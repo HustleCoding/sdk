@@ -1893,7 +1893,7 @@ describe('CancelFlowMachine', () => {
       fetchSpy.mockRestore()
     })
 
-    it('records SANDBOX when the token is signed with sandbox mode', async () => {
+    it('records SANDBOX when the token mode is sandbox', async () => {
       const sessions: any[] = []
       const mockApi = {
         createSession: vi.fn(async (payload: any) => {
@@ -1914,7 +1914,7 @@ describe('CancelFlowMachine', () => {
       expect(sessions[0].mode).toBe('SANDBOX')
     })
 
-    it('token mode overrides FlowConfig.mode (signed token is authoritative)', async () => {
+    it('token mode overrides FlowConfig.mode (token takes precedence over the prop)', async () => {
       const sessions: any[] = []
       const mockApi = {
         createSession: vi.fn(async (payload: any) => {
@@ -2008,11 +2008,10 @@ describe('CancelFlowMachine', () => {
       fetchSpy.mockRestore()
     })
 
-    // Pins the token + direct-customer enrichment path. The token's signed
-    // customerId / subscriptionId are authoritative; consumer-supplied direct
-    // data fills in extras (email, plan, currency, custom metadata) on the
-    // recorded session. Regressing this would silently drop client-side
-    // context from session records.
+    // Pins the token + direct-customer enrichment path. Token customerId and
+    // subscriptionId take precedence over consumer-supplied ids; direct data
+    // fills in extras (email, plan, currency, custom metadata) on the recorded
+    // session. Regressing this would silently drop client-side context.
     it('merges direct customer data over token-derived ids in token mode', async () => {
       const sessions: any[] = []
       const mockApi = {

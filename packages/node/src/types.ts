@@ -30,8 +30,10 @@ export interface TokenPayload {
   c: string
   /** Subscription ID */
   s?: string
-  /** Auth hash (HMAC) */
+  /** Auth hash (HMAC of customerId only) */
   h: string
+  /** Signature: hex HMAC-SHA256 over canonical a, c, s, m and t. Tokens from this version of `@churnkey/node` always include it; older tokens don't. Only a holder of the API key can verify it. */
+  g?: string
   /** Mode */
   m: Mode
   /** Issued at (epoch ms) */

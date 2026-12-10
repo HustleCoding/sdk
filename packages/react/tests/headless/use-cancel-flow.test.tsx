@@ -56,6 +56,24 @@ describe('useCancelFlow', () => {
     expect(result.current.locale).toBe('es-MX')
   })
 
+  it('surfaces a malformed signature as loadError without fetching', async () => {
+    const token = createToken({ a: 'app_1', c: 'cus_1', h: 'h_1', m: 'live', t: 0, g: 1 })
+    const { result } = renderHook(() => useCancelFlow({ session: token }))
+
+    await waitFor(() => expect(result.current.loadError?.message).toContain('malformed signature'))
+    expect(result.current.isLoading).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a missing appId as loadError without fetching', async () => {
+    const token = createToken({ c: 'cus_1', h: 'h_1', m: 'live', t: 0 })
+    const { result } = renderHook(() => useCancelFlow({ session: token }))
+
+    await waitFor(() => expect(result.current.loadError?.message).toContain('missing appId'))
+    expect(result.current.isLoading).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   // The server says which language it translated the flow into. Without an
   // explicit locale the chrome follows that, so a visitor never gets Spanish
   // buttons around copy the org only has in English.

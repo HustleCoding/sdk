@@ -2,6 +2,16 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Expect breaking changes in minor versions while we're pre-1.0.
 
+## Unreleased
+
+### Added
+
+- Session tokens carry `g`, an HMAC over appId, customerId, subscriptionId, mode and issued-at using a key derived from the API key. The existing `h` customerId MAC is unchanged, and `TokenPayload.g` is optional. The new MAC is not enforced until Churnkey's server verifies it, and `@churnkey/react` does not send it yet.
+
+### Changed
+
+- `subscriptionId` is documented as not being an authorization boundary.
+
 ## 0.3.0 — 2026-11-11
 
 ### Added

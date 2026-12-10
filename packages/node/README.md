@@ -120,8 +120,10 @@ You can use one `Churnkey` instance for both — no need to duplicate HMAC plumb
 | Parameter | Description |
 |-----------|-------------|
 | `customerId` | The customer ID from your billing provider (e.g. Stripe `cus_...`) |
-| `subscriptionId` | Optional. Targets a specific subscription for customers with multiple. |
+| `subscriptionId` | Optional. Targets a specific subscription for customers with multiple. Not an authorization boundary: the end user can edit it in the browser, so don't rely on it to restrict which of a customer's subscriptions they can act on. |
 | `mode` | Optional, `'live'`, `'test'` or `'sandbox'`. Defaults to the client's `mode`. Sessions record this on the server for analytics segregation. |
+
+The token carries `h` (HMAC of customerId) and `g` (HMAC over appId, customerId, subscriptionId, mode and issued-at). `@churnkey/react` does not send `g` yet, so nothing in the current flow enforces it. Until Churnkey's server verifies `g`, treat every token field except `h` (the customerId binding) as editable by the end user.
 
 Returns a `ck_`-prefixed token string.
 

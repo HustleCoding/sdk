@@ -5,6 +5,8 @@ export interface SessionCredentials {
   customerId: string
   subscriptionId?: string
   authHash: string
+  /** The token's `g` field, if present. Opaque here: the browser has no key to verify it. */
+  signature?: string
   mode: Mode
   issuedAt: number
 }
@@ -47,6 +49,9 @@ export function decodeSessionToken(token: string): SessionCredentials {
   if (typeof payload.h !== 'string' || !payload.h) {
     throw new Error('Invalid token: missing authHash')
   }
+  if (payload.g !== undefined && (typeof payload.g !== 'string' || !payload.g)) {
+    throw new Error('Invalid token: malformed signature')
+  }
   // `m` is optional and defaults to 'live'. An unrecognized value is rejected
   // rather than coerced — coercing would point test or sandbox traffic at
   // live billing data.
@@ -60,6 +65,7 @@ export function decodeSessionToken(token: string): SessionCredentials {
     customerId: payload.c,
     subscriptionId: typeof payload.s === 'string' ? payload.s : undefined,
     authHash: payload.h,
+    signature: payload.g,
     mode,
     issuedAt: typeof payload.t === 'number' ? payload.t : 0,
   }
