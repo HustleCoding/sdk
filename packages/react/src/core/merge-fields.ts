@@ -87,8 +87,8 @@ export function buildMergeAttrs(
 export function applyMergeFields(text: string, attrs: MergeAttrs, options?: { escapeValues?: boolean }): string {
   if (!text?.includes('{{')) return text
   return text.replace(MERGE_FIELD_PATTERN, (_match, field: string, fallback: string) => {
+    if (!Object.hasOwn(attrs, field)) return fallback
     const value = attrs[field]
-    if (value === undefined) return fallback
     return options?.escapeValues ? escapeHtml(value) : value
   })
 }

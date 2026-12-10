@@ -54,6 +54,10 @@ describe('applyMergeFields', () => {
       ),
     ).toBe('&lt;img src=x onerror=alert(1)&gt; <b>hi</b>')
   })
+
+  it('ignores inherited object keys and uses the fallback', () => {
+    expect(applyMergeFields('{{constructor|friend}}', {}, { escapeValues: true })).toBe('friend')
+  })
 })
 
 describe('buildMergeAttrs', () => {
