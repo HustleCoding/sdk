@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { applyMergeFields, applyMergeFieldsToSteps, buildMergeAttrs } from '../../src/core/merge-fields'
+import { applyMergeFields, applyMergeFieldsToSteps, buildMergeAttrs, escapeHtml } from '../../src/core/merge-fields'
 import type { Step } from '../../src/core/types'
 
 describe('applyMergeFields', () => {
+  it('escapes HTML special characters', () => {
+    expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;')
+  })
+
   it('substitutes fields with values from attrs', () => {
     const result = applyMergeFields('Hi {{CUSTOMER_NAME.FIRST|there}}, welcome back!', {
       'CUSTOMER_NAME.FIRST': 'Jane',
@@ -37,6 +41,18 @@ describe('applyMergeFields', () => {
   it('handles multiple merge fields in one string', () => {
     const result = applyMergeFields('{{A|-}} and {{B|-}}', { A: 'one', B: 'two' })
     expect(result).toBe('one and two')
+  })
+
+  it('escapes resolved values only when requested, preserving authored fallbacks', () => {
+    expect(
+      applyMergeFields(
+        '{{A|<b>fallback</b>}} {{MISSING|<b>hi</b>}}',
+        { A: '<img src=x onerror=alert(1)>' },
+        {
+          escapeValues: true,
+        },
+      ),
+    ).toBe('&lt;img src=x onerror=alert(1)&gt; <b>hi</b>')
   })
 })
 
@@ -155,5 +171,62 @@ describe('applyMergeFieldsToSteps', () => {
     // SuccessStep titles aren't merge-substituted today (rendered via outcome
     // branching at render time). Verify the helper is a no-op for this type.
     expect((out as { savedTitle: string }).savedTitle).toBe('Welcome {{CUSTOMER_NAME.FIRST|}}!')
+  })
+
+  it('escapes customer values in HTML fields but preserves plain-text fields', () => {
+    const unsafeName = '<img src=x onerror=alert(1)>'
+    const steps: Step[] = [
+      {
+        type: 'survey',
+        title: '{{CUSTOMER_NAME.FIRST|}}',
+        description: 'Hi {{CUSTOMER_NAME.FIRST|<b>fallback</b>}} {{META|}} {{ATTRIBUTE|}}',
+        reasons: [{ id: 'r1', label: '{{CUSTOMER_NAME.FIRST|}}' }],
+      },
+      {
+        type: 'offer',
+        description: '{{CUSTOMER_NAME.FIRST|}}',
+        offer: {
+          type: 'contact',
+          copy: {
+            headline: '{{CUSTOMER_NAME.FIRST|}}',
+            body: '<p>{{CUSTOMER_NAME.FIRST|}}</p>',
+            cta: '{{CUSTOMER_NAME.FIRST|}}',
+            declineCta: '{{CUSTOMER_NAME.FIRST|}}',
+          },
+        },
+      },
+      {
+        type: 'feedback',
+        description: '{{CUSTOMER_NAME.FIRST|}}',
+        placeholder: '{{CUSTOMER_NAME.FIRST|}}',
+      },
+      { type: 'confirm', description: '{{CUSTOMER_NAME.FIRST|}}' },
+      { type: 'custom-step', description: '{{CUSTOMER_NAME.FIRST|}}' },
+    ]
+    const [survey, offerStep, feedback, confirm, custom] = applyMergeFieldsToSteps(
+      steps,
+      { id: 'cus_1', name: unsafeName, metadata: { META: '<b>metadata</b>' } },
+      { ATTRIBUTE: '<u>attributes</u>' },
+    )
+
+    const escapedName = '&lt;img src=x onerror=alert(1)&gt;'
+    expect((survey as Extract<Step, { type: 'survey' }>).description).toBe(
+      `Hi ${escapedName} &lt;b&gt;metadata&lt;/b&gt; &lt;u&gt;attributes&lt;/u&gt;`,
+    )
+    expect((survey as Extract<Step, { type: 'survey' }>).title).toBe(unsafeName)
+    expect((survey as Extract<Step, { type: 'survey' }>).reasons[0].label).toBe(unsafeName)
+
+    const offer = (offerStep as Extract<Step, { type: 'offer' }>).offer
+    if (!offer || !('copy' in offer)) throw new Error('Expected offer with copy')
+    expect((offerStep as Extract<Step, { type: 'offer' }>).description).toBe(escapedName)
+    expect(offer.copy.body).toBe(`<p>${escapedName}</p>`)
+    expect(offer.copy.headline).toBe(unsafeName)
+    expect(offer.copy.cta).toBe(unsafeName)
+    expect(offer.copy.declineCta).toBe(unsafeName)
+
+    expect((feedback as Extract<Step, { type: 'feedback' }>).description).toBe(escapedName)
+    expect((feedback as Extract<Step, { type: 'feedback' }>).placeholder).toBe(unsafeName)
+    expect((confirm as Extract<Step, { type: 'confirm' }>).description).toBe(escapedName)
+    expect((custom as { description?: string }).description).toBe(escapedName)
   })
 })

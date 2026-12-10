@@ -1,4 +1,5 @@
-// Merge field substitution for dashboard-authored copy. Placeholders look
+// Merge field substitution for dashboard-authored copy. Customer values are
+// HTML-escaped in HTML fields. Placeholders look
 // like `{{CUSTOMER_NAME.FIRST|Jane}}` — field name, optional fallback after
 // the pipe. Copy can also arrive wrapped in `<merge-field>` tags (the
 // dashboard editor uses them for its own UI); browsers render unknown tags
@@ -19,6 +20,25 @@ import type {
 export type MergeAttrs = Record<string, string>
 
 const MERGE_FIELD_PATTERN = /{{([a-zA-Z0-9_.]+)\|([^}]*)}}/g
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case '&':
+        return '&amp;'
+      case '<':
+        return '&lt;'
+      case '>':
+        return '&gt;'
+      case '"':
+        return '&quot;'
+      case "'":
+        return '&#39;'
+      default:
+        return character
+    }
+  })
+}
 
 /**
  * Build the attribute map merge fields are resolved against. Sourced from
@@ -62,10 +82,15 @@ export function buildMergeAttrs(
  * Missing keys fall back to the `|…}}` segment (which may be empty). The
  * enclosing `<merge-field>` wrapper, if any, is left as-is — browsers ignore
  * unknown tags and render their children, so the visible output is correct.
+ * Set `escapeValues` for HTML fields; fallback text remains dashboard-authored.
  */
-export function applyMergeFields(text: string, attrs: MergeAttrs): string {
+export function applyMergeFields(text: string, attrs: MergeAttrs, options?: { escapeValues?: boolean }): string {
   if (!text?.includes('{{')) return text
-  return text.replace(MERGE_FIELD_PATTERN, (_match, field: string, fallback: string) => attrs[field] ?? fallback)
+  return text.replace(MERGE_FIELD_PATTERN, (_match, field: string, fallback: string) => {
+    const value = attrs[field]
+    if (value === undefined) return fallback
+    return options?.escapeValues ? escapeHtml(value) : value
+  })
 }
 
 /**
@@ -91,7 +116,7 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       return {
         ...s,
         title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
+        description: maybeMergeHtml(s.description, attrs),
         reasons: s.reasons.map((r) => mergeReason(r, attrs)),
       }
     }
@@ -100,7 +125,7 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       return {
         ...s,
         title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
+        description: maybeMergeHtml(s.description, attrs),
         offer: s.offer ? mergeOffer(s.offer, attrs) : undefined,
       }
     }
@@ -109,7 +134,7 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       return {
         ...s,
         title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
+        description: maybeMergeHtml(s.description, attrs),
         placeholder: maybeMerge(s.placeholder, attrs),
       }
     }
@@ -119,7 +144,7 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       return step
     default: {
       const s = step as { title?: string; description?: string }
-      return { ...step, title: maybeMerge(s.title, attrs), description: maybeMerge(s.description, attrs) }
+      return { ...step, title: maybeMerge(s.title, attrs), description: maybeMergeHtml(s.description, attrs) }
     }
   }
 }
@@ -136,11 +161,15 @@ function mergeOffer(o: OfferConfig | OfferDecision, attrs: MergeAttrs): OfferCon
     ...o,
     copy: {
       headline: applyMergeFields(o.copy.headline, attrs),
-      body: applyMergeFields(o.copy.body, attrs),
+      body: applyMergeFields(o.copy.body, attrs, { escapeValues: true }),
       cta: applyMergeFields(o.copy.cta, attrs),
       declineCta: applyMergeFields(o.copy.declineCta, attrs),
     },
   }
+}
+
+function maybeMergeHtml(text: string | undefined, attrs: MergeAttrs): string | undefined {
+  return text ? applyMergeFields(text, attrs, { escapeValues: true }) : text
 }
 
 function maybeMerge(text: string | undefined, attrs: MergeAttrs): string | undefined {

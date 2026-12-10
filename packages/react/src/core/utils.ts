@@ -17,6 +17,21 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
   return classes.filter(Boolean).join(' ')
 }
 
+/**
+ * Validate a URL before custom offer components or headless recipes render it
+ * in an href or pass it to window.open.
+ */
+export function isSafeUrl(url: unknown): url is string {
+  if (typeof url !== 'string' || !url.trim()) return false
+
+  try {
+    const parsed = new URL(url.trim(), 'https://ck-base.invalid')
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 // Maps the typed `appearance.variables` field names to the underlying
 // CSS custom properties. Light/dark variants live in CSS — these
 // overrides apply on top of whichever scheme is active.
