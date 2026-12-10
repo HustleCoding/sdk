@@ -2,11 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { applyMergeFields, applyMergeFieldsToSteps, buildMergeAttrs, escapeHtml } from '../../src/core/merge-fields'
 import type { Step } from '../../src/core/types'
 
-describe('applyMergeFields', () => {
+function stepOf<T extends Step['type']>(steps: Step[], type: T): Extract<Step, { type: T }> {
+  const step = steps.find((candidate) => candidate.type === type)
+  if (!step) throw new Error(`Expected ${type} step`)
+  return step as Extract<Step, { type: T }>
+}
+
+describe('escapeHtml', () => {
   it('escapes HTML special characters', () => {
     expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;')
   })
+})
 
+describe('applyMergeFields', () => {
   it('substitutes fields with values from attrs', () => {
     const result = applyMergeFields('Hi {{CUSTOMER_NAME.FIRST|there}}, welcome back!', {
       'CUSTOMER_NAME.FIRST': 'Jane',
@@ -118,7 +126,7 @@ describe('applyMergeFieldsToSteps', () => {
       { type: 'feedback', title: 'Hi {{CUSTOMER_NAME.FIRST|there}}', description: '<p>Email: {{CUSTOMER_EMAIL|}}</p>' },
     ]
     const [out] = applyMergeFieldsToSteps(steps, customer)
-    const feedback = out as Extract<Step, { type: 'feedback' }>
+    const feedback = stepOf([out], 'feedback')
     expect(feedback.title).toBe('Hi Jane')
     expect(feedback.description).toBe('<p>Email: jane@acme.com</p>')
   })
@@ -139,7 +147,7 @@ describe('applyMergeFieldsToSteps', () => {
       },
     ]
     const [out] = applyMergeFieldsToSteps(steps, customer)
-    const offerStep = out as Extract<Step, { type: 'offer' }>
+    const offerStep = stepOf([out], 'offer')
     // The fixture provides copy inline, so this is the decision-shape branch.
     const offer = offerStep.offer
     if (!offer || !('copy' in offer)) throw new Error('Expected offer with copy')
@@ -152,20 +160,20 @@ describe('applyMergeFieldsToSteps', () => {
       { type: 'survey', reasons: [{ id: 'r1', label: 'Hi {{CUSTOMER_NAME.FIRST|}}, why leave?' }] },
     ]
     const [out] = applyMergeFieldsToSteps(steps, customer)
-    const survey = out as Extract<Step, { type: 'survey' }>
+    const survey = stepOf([out], 'survey')
     expect(survey.reasons[0].label).toBe('Hi Jane, why leave?')
   })
 
   it('falls back to placeholder fallback when customer is null', () => {
     const steps: Step[] = [{ type: 'feedback', title: 'Hi {{CUSTOMER_NAME.FIRST|there}}' }]
     const [out] = applyMergeFieldsToSteps(steps, null)
-    expect((out as Extract<Step, { type: 'feedback' }>).title).toBe('Hi there')
+    expect(stepOf([out], 'feedback').title).toBe('Hi there')
   })
 
   it('leaves strings without placeholders untouched', () => {
     const steps: Step[] = [{ type: 'confirm', title: 'Confirm cancellation' }]
     const [out] = applyMergeFieldsToSteps(steps, customer)
-    const confirm = out as Extract<Step, { type: 'confirm' }>
+    const confirm = stepOf([out], 'confirm')
     expect(confirm.title).toBe('Confirm cancellation')
   })
 
@@ -174,7 +182,7 @@ describe('applyMergeFieldsToSteps', () => {
     const [out] = applyMergeFieldsToSteps(steps, customer)
     // SuccessStep titles aren't merge-substituted today (rendered via outcome
     // branching at render time). Verify the helper is a no-op for this type.
-    expect((out as { savedTitle: string }).savedTitle).toBe('Welcome {{CUSTOMER_NAME.FIRST|}}!')
+    expect(stepOf([out], 'success').savedTitle).toBe('Welcome {{CUSTOMER_NAME.FIRST|}}!')
   })
 
   it('escapes customer values in HTML fields but preserves plain-text fields', () => {
@@ -207,30 +215,32 @@ describe('applyMergeFieldsToSteps', () => {
       { type: 'confirm', description: '{{CUSTOMER_NAME.FIRST|}}' },
       { type: 'custom-step', description: '{{CUSTOMER_NAME.FIRST|}}' },
     ]
-    const [survey, offerStep, feedback, confirm, custom] = applyMergeFieldsToSteps(
+    const [surveyStep, offerStep, feedbackStep, confirmStep, custom] = applyMergeFieldsToSteps(
       steps,
       { id: 'cus_1', name: unsafeName, metadata: { META: '<b>metadata</b>' } },
       { ATTRIBUTE: '<u>attributes</u>' },
     )
 
+    const survey = stepOf([surveyStep], 'survey')
+    const offerStepMerged = stepOf([offerStep], 'offer')
+    const feedback = stepOf([feedbackStep], 'feedback')
+    const confirm = stepOf([confirmStep], 'confirm')
     const escapedName = '&lt;img src=x onerror=alert(1)&gt;'
-    expect((survey as Extract<Step, { type: 'survey' }>).description).toBe(
-      `Hi ${escapedName} &lt;b&gt;metadata&lt;/b&gt; &lt;u&gt;attributes&lt;/u&gt;`,
-    )
-    expect((survey as Extract<Step, { type: 'survey' }>).title).toBe(unsafeName)
-    expect((survey as Extract<Step, { type: 'survey' }>).reasons[0].label).toBe(unsafeName)
+    expect(survey.description).toBe(`Hi ${escapedName} &lt;b&gt;metadata&lt;/b&gt; &lt;u&gt;attributes&lt;/u&gt;`)
+    expect(survey.title).toBe(unsafeName)
+    expect(survey.reasons[0].label).toBe(unsafeName)
 
-    const offer = (offerStep as Extract<Step, { type: 'offer' }>).offer
+    const offer = offerStepMerged.offer
     if (!offer || !('copy' in offer)) throw new Error('Expected offer with copy')
-    expect((offerStep as Extract<Step, { type: 'offer' }>).description).toBe(escapedName)
+    expect(offerStepMerged.description).toBe(escapedName)
     expect(offer.copy.body).toBe(`<p>${escapedName}</p>`)
     expect(offer.copy.headline).toBe(unsafeName)
     expect(offer.copy.cta).toBe(unsafeName)
     expect(offer.copy.declineCta).toBe(unsafeName)
 
-    expect((feedback as Extract<Step, { type: 'feedback' }>).description).toBe(escapedName)
-    expect((feedback as Extract<Step, { type: 'feedback' }>).placeholder).toBe(unsafeName)
-    expect((confirm as Extract<Step, { type: 'confirm' }>).description).toBe(escapedName)
+    expect(feedback.description).toBe(escapedName)
+    expect(feedback.placeholder).toBe(unsafeName)
+    expect(confirm.description).toBe(escapedName)
     expect((custom as { description?: string }).description).toBe(escapedName)
   })
 })

@@ -80,14 +80,41 @@ describe('RichText', () => {
     expect(screen.getByRole('link', { name: 'external' })).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it('removes non-blank link targets', () => {
+    const { container } = render(
+      <RichText html='<a target="_self" href="https://x.test">self</a><a target="_top" href="https://x.test">top</a>' />,
+    )
+
+    expect(screen.getByText('self')).not.toHaveAttribute('target')
+    expect(screen.getByText('top')).not.toHaveAttribute('target')
+    expect(container.querySelectorAll('a')).toHaveLength(2)
+  })
+
+  it('preserves safe data attributes without adding them to the allowlist', () => {
+    const { container } = render(<RichText as="div" html='<p data-merchant-copy="yes">Merchant copy</p>' />)
+
+    expect(container.querySelector('p')).toHaveAttribute('data-merchant-copy', 'yes')
+  })
+
   it('allows supported video iframes and removes untrusted iframe hosts', () => {
     const { container } = render(
-      <RichText html='<iframe src="https://www.youtube.com/embed/abc"></iframe><iframe src="https://evil.test/embed/abc"></iframe>' />,
+      <RichText html='<iframe src="https://www.youtube.com/embed/abc"></iframe><iframe src="https://evil.test/embed/abc"></iframe><iframe></iframe>' />,
     )
 
     const iframes = container.querySelectorAll('iframe')
     expect(iframes).toHaveLength(1)
     expect(iframes[0]).toHaveAttribute('src', 'https://www.youtube.com/embed/abc')
+  })
+
+  it('overwrites authored iframe permissions with the fixed allow value', () => {
+    const { container } = render(
+      <RichText html='<iframe src="https://www.youtube.com/embed/abc" allow="camera; microphone"></iframe>' />,
+    )
+
+    expect(container.querySelector('iframe')).toHaveAttribute(
+      'allow',
+      'autoplay; encrypted-media; fullscreen; picture-in-picture',
+    )
   })
 
   it('preserves merge-field text and strips iframe srcdoc', () => {
