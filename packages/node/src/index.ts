@@ -7,6 +7,12 @@ export const VERSION = '0.3.0'
 
 const DEFAULT_API_BASE = 'https://api.churnkey.co'
 const BULK_LIMIT = 100
+const TOKEN_SIGNATURE_VERSION = 'ck_token_v1'
+
+/** Canonical bytes signed into a session token's `g`: a JSON array in fixed field order, so no field can be moved into another. A missing subscription is null. */
+function canonicalTokenFields(p: Omit<TokenPayload, 'h' | 'g'>): string {
+  return JSON.stringify([TOKEN_SIGNATURE_VERSION, p.a, p.c, p.s ?? null, p.m, p.t])
+}
 
 /**
  * Thrown when the Churnkey API answers with a non-2xx status, or with `verified: false`, which
@@ -88,11 +94,15 @@ export class Churnkey {
     return createHmac('sha256', this.apiKey).update(customerId).digest('hex')
   }
 
-  /** Create a session token for use with `<CancelFlow session={token} />`. */
+  /**
+   * Create a session token for use with `<CancelFlow session={token} />`.
+   * `h` signs only customerId for servers that check only it; `g` signs every field.
+   * The browser cannot verify either, so enforcement is server-side.
+   */
   createToken(params: CreateTokenParams): string {
     if (!params.customerId) throw new Error('customerId is required')
 
-    const payload: TokenPayload = {
+    const payload: Omit<TokenPayload, 'g'> & Partial<Pick<TokenPayload, 'g'>> = {
       a: this.appId,
       c: params.customerId,
       h: this.authHash(params.customerId),
@@ -103,6 +113,8 @@ export class Churnkey {
     if (params.subscriptionId) {
       payload.s = params.subscriptionId
     }
+
+    payload.g = createHmac('sha256', this.apiKey).update(canonicalTokenFields(payload)).digest('hex')
 
     const json = JSON.stringify(payload)
     const encoded = Buffer.from(json).toString('base64url')

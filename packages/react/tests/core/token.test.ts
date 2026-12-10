@@ -30,6 +30,24 @@ describe('decodeSessionToken', () => {
     expect(creds.issuedAt).toBe(1700000000000)
   })
 
+  it('exposes the token signature when present', () => {
+    const token = createToken({ ...validPayload, g: 'opaque-signature' })
+
+    expect(decodeSessionToken(token).signature).toBe('opaque-signature')
+  })
+
+  it('decodes older tokens without a signature', () => {
+    const token = createToken(validPayload)
+
+    expect(decodeSessionToken(token).signature).toBeUndefined()
+  })
+
+  it.each([1, ''])('throws on a malformed signature (%s)', (signature) => {
+    const token = createToken({ ...validPayload, g: signature })
+
+    expect(() => decodeSessionToken(token)).toThrow('malformed signature')
+  })
+
   it('decodes token without subscriptionId', () => {
     const token = createToken({ a: 'app_1', c: 'cus_1', h: 'hash1', m: 'live', t: 0 })
     const creds = decodeSessionToken(token)

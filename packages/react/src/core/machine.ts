@@ -970,7 +970,7 @@ export class CancelFlowMachine {
       presentedOffers: this.presentedOffers,
       stepsViewed: this.stepsViewed,
       customStepResults: Object.keys(this.customStepResults).length > 0 ? this.customStepResults : undefined,
-      // Token's signed mode wins — the client can't override it.
+      // Token mode overrides the `mode` prop. The value comes from the token, which the browser can edit; Churnkey's server must verify it.
       mode: toApiMode(this.creds?.mode ?? this.configMode),
       provider: this.isTokenMode() ? undefined : 'sdk-react',
       embedVersion: 'sdk-react',
