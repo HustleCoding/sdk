@@ -18,12 +18,17 @@ interface RichTextProps {
 
 const noopSubscribe = () => () => {}
 
-export function RichText({ html, as = 'p', className }: RichTextProps) {
-  const isClient = useSyncExternalStore(
+// false on the server and during hydration, true after
+function useIsClient(): boolean {
+  return useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   )
+}
+
+export function RichText({ html, as = 'p', className }: RichTextProps) {
+  const isClient = useIsClient()
   const sanitizedHtml = useMemo(() => (isClient && html ? sanitizeHtml(html) : ''), [html, isClient])
 
   if (!html) return null
