@@ -8,6 +8,7 @@ type HttpServer = ReturnType<typeof createNodeServer>
 
 const PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource'
 const OPENAI_CHALLENGE_PATH = '/.well-known/openai-apps-challenge'
+const LOOPBACK_HOSTNAMES = ['127.0.0.1', 'localhost', '[::1]']
 
 /**
  * Thrown when a request carries no usable Churnkey credentials. Distinguished
@@ -25,7 +26,11 @@ function resolvePublicUrl(config: ChurnkeyMcpHttpConfig, env: NodeJS.ProcessEnv,
   // bind (port 0) `config.port` is still 0, which would advertise a useless
   // `http://host:0` resource identifier. An explicit public URL always wins.
   const port = boundPort ?? config.port
-  return (env.CHURNKEY_MCP_PUBLIC_URL ?? `http://${config.host}:${port}`).replace(/\/$/, '')
+  return (env.CHURNKEY_MCP_PUBLIC_URL ?? `http://${formatUrlHost(config.host)}:${port}`).replace(/\/$/, '')
+}
+
+function formatUrlHost(host: string): string {
+  return host.includes(':') ? `[${host}]` : host
 }
 
 // The Churnkey API origin acts as the OAuth authorization server; its RFC 8414
@@ -40,6 +45,7 @@ export async function startHttpServer(env: NodeJS.ProcessEnv = process.env): Pro
   // advertises its real port; the request handler reads these by reference.
   let publicUrl = resolvePublicUrl(config, env)
   let resourceMetadataUrl = `${publicUrl}${PROTECTED_RESOURCE_PATH}`
+  let loopbackHosts: string[] = []
 
   const httpServer = createNodeServer(async (req, res) => {
     let internal = false
@@ -51,7 +57,7 @@ export async function startHttpServer(env: NodeJS.ProcessEnv = process.env): Pro
         return
       }
 
-      const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? `${config.host}:${config.port}`}`)
+      const requestUrl = new URL(req.url ?? '/', 'http://localhost')
 
       // RFC 9728 protected-resource metadata: lets spec-compliant MCP clients
       // discover the authorization server and run the OAuth flow themselves.
@@ -101,7 +107,7 @@ export async function startHttpServer(env: NodeJS.ProcessEnv = process.env): Pro
         return
       }
 
-      if (!isAllowedHost(req.headers, config)) {
+      if (!isAllowedHost(req.headers, config, loopbackHosts)) {
         res.writeHead(403, { 'content-type': 'text/plain' }).end('Forbidden host')
         return
       }
@@ -142,7 +148,7 @@ export async function startHttpServer(env: NodeJS.ProcessEnv = process.env): Pro
         )
       }
 
-      const server = createServer({ ...requestConfig, internal })
+      const server = createServer({ ...requestConfig, internal, transport: 'http' })
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
       // Per-request lifetime: tear both down once the response is done, or the
       // per-request servers would accumulate exactly like the sessions did.
@@ -193,8 +199,15 @@ export async function startHttpServer(env: NodeJS.ProcessEnv = process.env): Pro
   const boundPort = typeof address === 'object' && address !== null ? address.port : config.port
   publicUrl = resolvePublicUrl(config, env, boundPort)
   resourceMetadataUrl = `${publicUrl}${PROTECTED_RESOURCE_PATH}`
+  loopbackHosts = LOOPBACK_HOSTNAMES.map((host) => `${host}:${boundPort}`)
+  if (boundPort === 80) loopbackHosts.push(...LOOPBACK_HOSTNAMES)
 
-  console.error(`Churnkey MCP HTTP server listening at http://${config.host}:${boundPort}${config.path}`)
+  console.error(`Churnkey MCP HTTP server listening at http://${formatUrlHost(config.host)}:${boundPort}${config.path}`)
+  if (!config.allowedHosts?.length && !LOOPBACK_HOSTNAMES.includes(formatUrlHost(config.host).toLowerCase())) {
+    console.error(
+      'Churnkey MCP HTTP: only loopback Host headers are accepted by default; CHURNKEY_MCP_ALLOWED_HOSTS must list the public host names.',
+    )
+  }
   return httpServer
 }
 
@@ -214,11 +227,11 @@ function setCorsHeaders(headers: IncomingHttpHeaders, res: ServerResponse, env: 
   res.setHeader('access-control-expose-headers', 'mcp-session-id, mcp-protocol-version, www-authenticate')
 }
 
-function isAllowedHost(headers: IncomingHttpHeaders, config: ChurnkeyMcpHttpConfig): boolean {
-  if (!config.allowedHosts?.length) return true
+function isAllowedHost(headers: IncomingHttpHeaders, config: ChurnkeyMcpHttpConfig, loopbackHosts: string[]): boolean {
   const host = getHeader(headers, 'host')
   if (!host) return false
-  return config.allowedHosts.includes(host)
+  if (config.allowedHosts?.length) return config.allowedHosts.includes(host)
+  return loopbackHosts.includes(host.toLowerCase())
 }
 
 function toFetchHeaders(headers: IncomingHttpHeaders): Headers {

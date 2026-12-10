@@ -46,6 +46,23 @@ async function start(env: Record<string, string> = {}) {
   return { base: `http://127.0.0.1:${port}`, port }
 }
 
+async function canListenOnIpv6Loopback(): Promise<boolean> {
+  const probe = createNodeServer()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      probe.once('error', reject)
+      probe.listen(0, '::1', resolve)
+    })
+    return true
+  } catch {
+    return false
+  } finally {
+    if (probe.listening) {
+      await new Promise<void>((resolve) => probe.close(() => resolve()))
+    }
+  }
+}
+
 afterEach(async () => {
   if (server) {
     await new Promise((resolve) => server?.close(resolve))
@@ -184,15 +201,158 @@ describe('http — DNS-rebinding host guard', () => {
     expect(res.status).toBe(403)
   })
 
-  it('no allowlist configured → any host is allowed (reaches auth → 401)', async () => {
+  it.each([
+    { name: 'an evil host with a different port', host: (_port: number) => 'evil.example:3333' },
+    { name: 'an evil host with the bound port', host: (port: number) => `evil.example:${port}` },
+    { name: 'a malformed host', host: (_port: number) => '[' },
+  ])('forbids $name when no allowlist is configured', async ({ host }) => {
+    const { port } = await start({
+      CHURNKEY_APP_ID: 'app_env',
+      CHURNKEY_API_KEY: 'env_key',
+      CHURNKEY_API_URL: 'http://127.0.0.1:9/v1',
+    })
+    const res = await rawRequest(port, {
+      method: 'POST',
+      host: host(port),
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: { name: 'test', version: '1.0.0' },
+        },
+      }),
+    })
+    expect(res.status).toBe(403)
+    expect(res.body).toBe('Forbidden host')
+  })
+
+  it.each([
+    { name: 'localhost', host: (port: number) => `localhost:${port}` },
+    { name: 'IPv4 loopback', host: (port: number) => `127.0.0.1:${port}` },
+    { name: 'IPv6 loopback', host: (port: number) => `[::1]:${port}` },
+    { name: 'uppercase localhost', host: (port: number) => `LOCALHOST:${port}` },
+  ])('allows $name on the bound port when no allowlist is configured', async ({ host }) => {
+    const { port } = await start()
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })
+
+    const res = await rawRequest(port, {
+      method: 'POST',
+      host: host(port),
+      headers: { 'content-type': 'application/json' },
+      body,
+    })
+    expect(res.status).toBe(401)
+  })
+
+  it('forbids loopback hosts using a different port when no allowlist is configured', async () => {
     const { port } = await start()
     const res = await rawRequest(port, {
       method: 'POST',
-      host: 'whatever.example.com',
+      host: `localhost:${port + 1}`,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
     })
+    expect(res.status).toBe(403)
+    expect(res.body).toBe('Forbidden host')
+  })
+})
+
+describe('http — env credentials are not used for unauthenticated requests', () => {
+  it.each([
+    {
+      name: 'initialize',
+      body: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: { name: 'test', version: '1.0.0' },
+        },
+      },
+    },
+    {
+      name: 'tools/call',
+      body: {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'list_sessions', arguments: {} },
+      },
+    },
+  ])('returns 401 for unauthenticated $name requests', async ({ body }) => {
+    const { base } = await start({
+      CHURNKEY_APP_ID: 'app_env',
+      CHURNKEY_API_KEY: 'env_key',
+      CHURNKEY_API_URL: 'http://127.0.0.1:9/v1',
+    })
+    const headers = {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    }
+
+    const res = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    })
     expect(res.status).toBe(401)
+    expect(res.headers.get('www-authenticate')).toBeTruthy()
+  })
+
+  it('uses the request key with the app id from the environment', async () => {
+    const receivedHeaders: Array<{ appId?: string; apiKey?: string; values: string[] }> = []
+    const api = createNodeServer((req, res) => {
+      receivedHeaders.push({
+        appId: req.headers['x-ck-app'],
+        apiKey: req.headers['x-ck-api-key'],
+        values: Object.values(req.headers).flatMap((value) =>
+          typeof value === 'string' ? [value] : Array.isArray(value) ? value : [],
+        ),
+      })
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
+    })
+    await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve))
+    const apiPort = (api.address() as AddressInfo).port
+
+    try {
+      const { base } = await start({
+        CHURNKEY_APP_ID: 'app_env',
+        CHURNKEY_API_KEY: 'env_key',
+        CHURNKEY_API_URL: `http://127.0.0.1:${apiPort}/v1`,
+      })
+      const res = await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'x-ck-api-key': 'request_key',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'get_account', arguments: {} },
+        }),
+      })
+      const body = await res.text()
+      expect(res.status).toBe(200)
+      expect(body).not.toContain('isError')
+      expect(receivedHeaders).toHaveLength(1)
+      expect(receivedHeaders[0].apiKey).toBe('request_key')
+      expect(receivedHeaders[0].appId).toBe('app_env')
+      expect(receivedHeaders[0].values).not.toContain('env_key')
+    } finally {
+      await new Promise((resolve) => api.close(resolve))
+    }
   })
 })
 
@@ -206,7 +366,7 @@ describe('http — auth error → 401 with WWW-Authenticate', () => {
     })
     expect(res.status).toBe(401)
     expect(res.headers.get('www-authenticate')).toContain('resource_metadata=')
-    expect(await res.text()).toMatch(/App ID|credentials/i)
+    expect(await res.text()).toMatch(/credentials/i)
   })
 
   it('a Data API key request (valid headers) reaches the MCP transport', async () => {
@@ -321,6 +481,21 @@ describe('http — the bearer token is read from every request', () => {
 })
 
 describe('http — protected-resource metadata default URL', () => {
+  it('formats an IPv6 loopback bind as a valid resource URL', async ({ skip }) => {
+    if (!(await canListenOnIpv6Loopback())) return skip()
+
+    server = await startHttpServer({
+      CHURNKEY_MCP_PORT: '0',
+      CHURNKEY_MCP_HOST: '::1',
+      CHURNKEY_API_URL: 'http://127.0.0.1:9/v1',
+    })
+    const { port } = server.address() as AddressInfo
+    const res = await fetch(`http://[::1]:${port}/.well-known/oauth-protected-resource`)
+    const body = (await res.json()) as { resource: string }
+    expect(body.resource).toBe(`http://[::1]:${port}`)
+    expect(() => new URL(body.resource)).not.toThrow()
+  })
+
   it('builds the default public URL from the CONFIGURED host:port (an explicit port)', async () => {
     const { base } = await start({ CHURNKEY_MCP_PORT: '4555', CHURNKEY_API_URL: 'https://api.churnkey.co/v1' })
     // NOTE: start() listens on the configured 4555 here (not ephemeral).

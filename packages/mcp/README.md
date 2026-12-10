@@ -206,7 +206,7 @@ For MCP client configs, point the client directly at the built server:
 | `CHURNKEY_MCP_HOST` | no | `127.0.0.1` |
 | `CHURNKEY_MCP_PORT` | no | `3333` |
 | `CHURNKEY_MCP_PATH` | no | `/mcp` |
-| `CHURNKEY_MCP_ALLOWED_HOSTS` | no | — |
+| `CHURNKEY_MCP_ALLOWED_HOSTS` | no | loopback `Host` on the bound port; bare names only on port 80 |
 | `CHURNKEY_MCP_CORS_ORIGIN` | no | — |
 | `CHURNKEY_MCP_PUBLIC_URL` | no | `http://<host>:<port>` |
 | `CHURNKEY_MCP_OPENAI_CHALLENGE_TOKEN` | no | — |
@@ -214,11 +214,11 @@ For MCP client configs, point the client directly at the built server:
 
 `CHURNKEY_MCP_PUBLIC_URL` is the canonical public URL of the HTTP endpoint (e.g. `https://mcp.churnkey.co`). The server advertises it as the OAuth resource identifier: `GET /.well-known/oauth-protected-resource` returns RFC 9728 metadata pointing at the Churnkey API's authorization server, and unauthenticated requests get a `WWW-Authenticate: Bearer resource_metadata="…"` header — so OAuth-capable MCP clients (Claude, etc.) can discover and run the sign-in flow themselves when connecting to a hosted endpoint.
 
-`CHURNKEY_MCP_ALLOWED_HOSTS` is a comma-separated list of accepted `Host` headers, including ports when present (for example, `mcp.churnkey.co,localhost:3333`). `CHURNKEY_MCP_CORS_ORIGIN` is intentionally opt-in; set it to one exact browser origin, or `*`, only when a browser-based MCP client needs CORS.
+These Host rules apply to MCP endpoint requests (`CHURNKEY_MCP_PATH` and `CHURNKEY_MCP_INTERNAL_PATH`), not every HTTP request. When `CHURNKEY_MCP_ALLOWED_HOSTS` is unset, only loopback `Host` values on the port the server is actually listening on are accepted (`127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`); bare names are accepted only on port 80. Non-loopback and hosted deployments must set it to a comma-separated list of public `Host` names, including ports when present (for example, `mcp.churnkey.co,localhost:3333`). Behind a reverse proxy, matching uses the `Host` header the server receives, not `X-Forwarded-Host`. CORS preflight `OPTIONS`, `/.well-known/oauth-protected-resource` (including path variants), and `/.well-known/openai-apps-challenge` are served before the endpoint Host and credential checks. `CHURNKEY_MCP_CORS_ORIGIN` is intentionally opt-in; set it to one exact browser origin, or `*`, only when a browser-based MCP client needs CORS.
 
 `CHURNKEY_WEB_URL` is the Churnkey web app the Retention Dashboard's **Open in Churnkey** button links to. Point it at a staging app for non-production deployments.
 
-`CHURNKEY_MCP_OPENAI_CHALLENGE_TOKEN` holds the domain-verification token issued by the OpenAI plugin directory. When set, `GET /.well-known/openai-apps-challenge` returns that token as bare text, unauthenticated and exempt from the host allowlist, which is how their reviewer fetches it. Unset, the path 404s. It lives in the environment so re-issuing a token is a config change rather than a deploy.
+`CHURNKEY_MCP_OPENAI_CHALLENGE_TOKEN` holds the domain-verification token issued by the OpenAI plugin directory. When set, `GET /.well-known/openai-apps-challenge` returns that token as bare text before endpoint Host and credential checks, which is how their reviewer fetches it. Unset, the path 404s. It lives in the environment so re-issuing a token is a config change rather than a deploy.
 
 ## Streamable HTTP
 
@@ -237,7 +237,7 @@ node packages/mcp/dist/bin.js --http
 node packages/mcp/dist/bin.js --transport=http
 ```
 
-For a shared or hosted HTTP endpoint, credentials are sent on the initialization request instead of read from environment variables. The primary scheme is a Churnkey MCP **OAuth access token**:
+For a shared or hosted HTTP endpoint, credentials must be sent on every request instead of read from environment variables. The primary scheme is a Churnkey MCP **OAuth access token**:
 
 ```bash
 curl http://127.0.0.1:3333/mcp \
@@ -247,6 +247,8 @@ curl http://127.0.0.1:3333/mcp \
 ```
 
 Add `x-ck-mode: test` to query test-mode data. Deprecated read-only Data API key auth is still accepted per request via `x-ck-app` + `x-ck-api-key` (or a non-`ck_oat_` bearer value as the key).
+
+These credential rules apply to MCP endpoint requests (`CHURNKEY_MCP_PATH` and `CHURNKEY_MCP_INTERNAL_PATH`), not every HTTP request. Each endpoint request must carry its own credentials. `CHURNKEY_API_KEY` is never used for HTTP requests; `CHURNKEY_APP_ID` only fills a missing `x-ck-app` when the request sends its own key.
 
 ## Programmatic use
 

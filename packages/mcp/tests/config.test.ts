@@ -127,7 +127,8 @@ describe('config', () => {
   })
 
   it('requires an app id and credentials for HTTP initialization without an OAuth bearer', () => {
-    expect(() => loadHttpRequestConfig(new Headers(), {})).toThrow(/App ID/)
+    expect(() => loadHttpRequestConfig(new Headers(), {})).toThrow(/credentials/i)
     expect(() => loadHttpRequestConfig(new Headers({ 'x-ck-app': 'app_123' }), {})).toThrow(/credentials/i)
+    expect(() => loadHttpRequestConfig(new Headers({ 'x-ck-api-key': 'key_123' }), {})).toThrow(/App ID/)
   })
 })

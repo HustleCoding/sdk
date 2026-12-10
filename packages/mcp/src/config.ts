@@ -11,6 +11,8 @@ export type ChurnkeyAuth =
 export interface ChurnkeyMcpConfig {
   baseUrl: string
   auth: ChurnkeyAuth
+  /** Set by the Streamable HTTP transport, where every request brings its own credentials. */
+  transport?: 'stdio' | 'http'
   /** OAuth/bearer requests select test mode explicitly (Data API keys encode it in the key prefix). */
   mode?: 'live' | 'test'
   /** Churnkey staff endpoint: every tool takes the workspace to act on. */
@@ -105,10 +107,14 @@ export function loadHttpServerConfig(env: NodeJS.ProcessEnv = process.env): Chur
 /**
  * Resolves per-request credentials for the Streamable HTTP transport.
  *
+ * HTTP requests must authenticate themselves; `CHURNKEY_API_KEY` is stdio-only.
+ * `CHURNKEY_APP_ID` may provide the workspace for a request that supplies its own key.
+ *
  * `Authorization: Bearer ck_oat_…` (a Churnkey MCP OAuth access token) is the
  * hosted-auth path — no app id needed, the API resolves user/org/scopes from
- * the token. A Churnkey staff service key (`ck_sk_…`) takes the same path. Data API keys (x-ck-api-key or a non-OAuth bearer value) remain
- * accepted for read-only use and still require x-ck-app.
+ * the token. A Churnkey staff service key (`ck_sk_…`) takes the same path. Data
+ * API keys (`x-ck-api-key` or a non-OAuth bearer value) remain accepted for
+ * read-only use and still require an app id.
  */
 export function loadHttpRequestConfig(headers: Headers, env: NodeJS.ProcessEnv = process.env): ChurnkeyMcpConfig {
   const baseUrl = resolveBaseUrl(env)
@@ -123,13 +129,14 @@ export function loadHttpRequestConfig(headers: Headers, env: NodeJS.ProcessEnv =
     }
   }
 
-  const appId = headers.get('x-ck-app') ?? env.CHURNKEY_APP_ID
-  const apiKey = headers.get('x-ck-api-key') ?? bearer ?? env.CHURNKEY_API_KEY
-  if (!appId) throw new Error('Missing Churnkey App ID. Send x-ck-app or set CHURNKEY_APP_ID.')
+  const apiKey = headers.get('x-ck-api-key') ?? bearer
   if (!apiKey)
     throw new Error(
-      'Missing Churnkey credentials. Send Authorization: Bearer <OAuth access token>, x-ck-api-key, or set CHURNKEY_API_KEY.',
+      'Missing Churnkey credentials. Send Authorization: Bearer <OAuth access token>, or x-ck-app + x-ck-api-key.',
     )
+  // The app id only names the workspace; the caller still has to bring its own key.
+  const appId = headers.get('x-ck-app') ?? env.CHURNKEY_APP_ID
+  if (!appId) throw new Error('Missing Churnkey App ID. Send x-ck-app or set CHURNKEY_APP_ID.')
 
   return { baseUrl, auth: { kind: 'data-api-key', appId, apiKey } }
 }
