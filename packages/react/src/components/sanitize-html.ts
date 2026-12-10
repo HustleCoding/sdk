@@ -17,7 +17,7 @@ const CONFIG = {
   USE_PROFILES: { html: true },
   FORBID_TAGS: FORBIDDEN_TAGS,
   ADD_TAGS: ['iframe', 'merge-field'],
-  ADD_ATTR: ['target', 'allow', 'allowfullscreen', 'frameborder', 'data-youtube-video'],
+  ADD_ATTR: ['target', 'allowfullscreen', 'frameborder', 'data-youtube-video'],
 }
 
 let purifier: DOMPurifyInstance | undefined
@@ -44,7 +44,11 @@ function getPurifier(): DOMPurifyInstance {
       if (element.localName === 'iframe') {
         element.removeAttribute('srcdoc')
         const source = element.getAttribute('src')
-        if (!source || !isAllowedIframeSource(source)) element.remove()
+        if (!source || !isAllowedIframeSource(source)) {
+          element.remove()
+        } else {
+          element.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture')
+        }
       }
     })
   }

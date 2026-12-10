@@ -5,8 +5,10 @@ import { RichText } from '../../rich-text'
 
 // Contact offers render no body by default — title and description carry the
 // pitch, the accept button triggers the consumer's handleContact callback
-// (which usually opens the offer's url). Override the slot to add an
-// avatar/SLA/etc. specific to your support team.
+// (which usually opens the offer's url). That URL comes from flow config and
+// is not validated, so hosts should check it with isSafeUrl before opening or
+// rendering it as an href. Override the slot to add an avatar/SLA/etc.
+// specific to your support team.
 export function DefaultContactOffer({
   title,
   description,

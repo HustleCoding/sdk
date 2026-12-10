@@ -73,6 +73,7 @@ export interface AcceptedOfferPayload {
   newPlanId?: string
   newPlanPrice?: number
   trialExtensionDays?: number
+  /** Comes from flow config and is not validated; hosts should check with `isSafeUrl` before `window.open` or an `href`. */
   redirectUrl?: string
   rebateAmount?: number
   stackedOffer?: StackedOfferPayload
