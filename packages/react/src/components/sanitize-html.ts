@@ -1,5 +1,4 @@
-import type { Config } from 'dompurify'
-import DOMPurify, { type DOMPurify as DOMPurifyInstance } from 'dompurify'
+import DOMPurify, { type Config, type DOMPurify as DOMPurifyInstance } from 'dompurify'
 import { hasAllowedProtocol } from '../core/utils'
 
 const FORBIDDEN_TAGS = ['style', 'form', 'input', 'button', 'textarea', 'select', 'option']

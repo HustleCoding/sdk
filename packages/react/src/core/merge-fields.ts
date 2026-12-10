@@ -4,7 +4,8 @@
 // dashboard editor uses them for its own UI); browsers render unknown tags
 // as their text content, so the wrapper is transparent and only the inner
 // `{{…}}` needs substitution.
-// Customer values are HTML-escaped in HTML fields (descriptions, offer body); fallbacks are dashboard-authored and left as-is.
+// Customer values are HTML-escaped in HTML fields (descriptions, offer body);
+// fallbacks are dashboard-authored and left as-is.
 
 import type {
   DirectCustomer,
