@@ -6,8 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- HTTP requests must carry their own credentials; the server no longer uses `CHURNKEY_API_KEY` from the environment.
-- When `CHURNKEY_MCP_ALLOWED_HOSTS` is unset, HTTP requests accept only loopback `Host` headers.
+- MCP endpoint requests (`CHURNKEY_MCP_PATH` and `CHURNKEY_MCP_INTERNAL_PATH`) require per-request credentials; the environment `CHURNKEY_API_KEY` remains stdio-only. CORS `OPTIONS` preflight, protected-resource metadata paths, and the OpenAI challenge are served before endpoint checks.
+- When `CHURNKEY_MCP_ALLOWED_HOSTS` is unset, endpoint requests accept loopback `Host` values on the bound port; bare names are accepted only on port 80. Behind a reverse proxy, matching uses the received `Host` header, not `X-Forwarded-Host`.
 
 ## 2.6.0 - 2026-12-09
 

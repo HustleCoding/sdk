@@ -110,7 +110,7 @@ export class ChurnkeyClient {
     const parsed = parseJson(text)
 
     if (!res.ok) {
-      throw new Error(mapErrorMessage(res.status, parsed, this.config.auth.kind))
+      throw new Error(mapErrorMessage(res.status, parsed, this.config.auth.kind, this.config.transport))
     }
     return parsed as T
   }
@@ -125,8 +125,11 @@ function parseJson(text: string): unknown {
   }
 }
 
-function unauthorizedHint(authKind: ChurnkeyAuth['kind']): string {
+function unauthorizedHint(authKind: ChurnkeyAuth['kind'], transport?: ChurnkeyMcpConfig['transport']): string {
   if (authKind === 'data-api-key') {
+    if (transport === 'http') {
+      return 'Churnkey API rejected the credentials. Check the x-ck-app and x-ck-api-key headers your MCP client sends, or connect with OAuth instead.'
+    }
     return 'Churnkey API rejected the credentials. Check CHURNKEY_APP_ID and CHURNKEY_API_KEY in your MCP server config — or switch to OAuth with `npx @churnkey/mcp auth login`.'
   }
   if (authKind === 'bearer') {
@@ -138,7 +141,12 @@ function unauthorizedHint(authKind: ChurnkeyAuth['kind']): string {
   return 'Churnkey API rejected the OAuth session (expired or revoked). Run `npx @churnkey/mcp auth login` to sign in again.'
 }
 
-function mapErrorMessage(status: number, body: unknown, authKind: ChurnkeyAuth['kind']): string {
+function mapErrorMessage(
+  status: number,
+  body: unknown,
+  authKind: ChurnkeyAuth['kind'],
+  transport?: ChurnkeyMcpConfig['transport'],
+): string {
   const apiMessage = extractApiMessage(body)
 
   if (status === 401) {
@@ -146,7 +154,7 @@ function mapErrorMessage(status: number, body: unknown, authKind: ChurnkeyAuth['
     // "this operation requires OAuth" — surface a descriptive server message,
     // but replace bare "Unauthorized"-style bodies with a useful hint.
     if (apiMessage && apiMessage.length >= 25) return apiMessage
-    return unauthorizedHint(authKind)
+    return unauthorizedHint(authKind, transport)
   }
   if (status >= 500) {
     return apiMessage ?? `Churnkey API returned ${status}. Try again or check status.churnkey.co.`

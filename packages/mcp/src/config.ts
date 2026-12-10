@@ -11,6 +11,8 @@ export type ChurnkeyAuth =
 export interface ChurnkeyMcpConfig {
   baseUrl: string
   auth: ChurnkeyAuth
+  /** Set by the Streamable HTTP transport, where every request brings its own credentials. */
+  transport?: 'stdio' | 'http'
   /** OAuth/bearer requests select test mode explicitly (Data API keys encode it in the key prefix). */
   mode?: 'live' | 'test'
   /** Churnkey staff endpoint: every tool takes the workspace to act on. */

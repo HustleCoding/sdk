@@ -45,6 +45,31 @@ describe('ChurnkeyClient error handling', () => {
     await expect(makeClient().get('/data/blueprints')).rejects.toThrow(/credentials/i)
   })
 
+  it('uses request-header guidance for an empty HTTP Data API key 401', async () => {
+    mockFetch('', 401)
+    const client = new ChurnkeyClient({
+      baseUrl: 'https://api.example.com/v1',
+      auth: { kind: 'data-api-key', appId: 'app_123', apiKey: 'test_key' },
+      transport: 'http',
+    })
+    const error = await client.get('/data/blueprints').catch((e: Error) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('x-ck-api-key')
+    expect((error as Error).message).not.toContain('CHURNKEY_API_KEY')
+  })
+
+  it('keeps the environment credential hint for an empty stdio Data API key 401', async () => {
+    mockFetch('', 401)
+    const client = new ChurnkeyClient({
+      baseUrl: 'https://api.example.com/v1',
+      auth: { kind: 'data-api-key', appId: 'app_123', apiKey: 'test_key' },
+      transport: 'stdio',
+    })
+    const error = await client.get('/data/blueprints').catch((e: Error) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('CHURNKEY_API_KEY')
+  })
+
   it('surfaces a descriptive 401 server message verbatim (e.g. OAuth-required writes)', async () => {
     mockFetch(
       'This operation requires user authentication via OAuth (MCP). Data API keys are limited to read endpoints.',
