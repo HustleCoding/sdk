@@ -93,4 +93,4 @@ export type {
   SurveyStepProps,
   TrialExtensionOffer,
 } from './types'
-export { appearanceToStyle, BUILT_IN_OFFER_TYPES, BUILT_IN_STEP_TYPES, cn, defaultTitles } from './utils'
+export { appearanceToStyle, BUILT_IN_OFFER_TYPES, BUILT_IN_STEP_TYPES, cn, defaultTitles, isSafeUrl } from './utils'

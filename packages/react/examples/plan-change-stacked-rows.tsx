@@ -12,6 +12,7 @@
  *
  * The selected plan id lands on `AcceptedOffer.result.planId`.
  */
+import { RichText } from '@churnkey/react'
 import type { OfferDecision, OfferStepProps, PlanOption } from '@churnkey/react/core'
 import { useState } from 'react'
 
@@ -43,7 +44,7 @@ export function PlanChangeStackedRows({
   return (
     <div className="ck-step ck-step-offer">
       {headline && <h2 className="ck-step-title">{headline}</h2>}
-      {body && <p className="ck-step-description">{body}</p>}
+      {body && <RichText html={body} className="ck-step-description" />}
 
       <div className="ck-offer-card">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>

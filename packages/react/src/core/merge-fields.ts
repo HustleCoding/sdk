@@ -4,6 +4,8 @@
 // dashboard editor uses them for its own UI); browsers render unknown tags
 // as their text content, so the wrapper is transparent and only the inner
 // `{{…}}` needs substitution.
+// Customer values are HTML-escaped in HTML fields (descriptions, offer body);
+// fallbacks are dashboard-authored and left as-is.
 
 import type {
   DirectCustomer,
@@ -19,6 +21,17 @@ import type {
 export type MergeAttrs = Record<string, string>
 
 const MERGE_FIELD_PATTERN = /{{([a-zA-Z0-9_.]+)\|([^}]*)}}/g
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => HTML_ESCAPES[character])
+}
 
 /**
  * Build the attribute map merge fields are resolved against. Sourced from
@@ -62,10 +75,15 @@ export function buildMergeAttrs(
  * Missing keys fall back to the `|…}}` segment (which may be empty). The
  * enclosing `<merge-field>` wrapper, if any, is left as-is — browsers ignore
  * unknown tags and render their children, so the visible output is correct.
+ * Set `escapeValues` for HTML fields; fallback text remains dashboard-authored.
  */
-export function applyMergeFields(text: string, attrs: MergeAttrs): string {
+export function applyMergeFields(text: string, attrs: MergeAttrs, options?: { escapeValues?: boolean }): string {
   if (!text?.includes('{{')) return text
-  return text.replace(MERGE_FIELD_PATTERN, (_match, field: string, fallback: string) => attrs[field] ?? fallback)
+  return text.replace(MERGE_FIELD_PATTERN, (_match, field: string, fallback: string) => {
+    if (!Object.hasOwn(attrs, field)) return fallback
+    const value = attrs[field]
+    return options?.escapeValues ? escapeHtml(value) : value
+  })
 }
 
 /**
@@ -90,8 +108,8 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       const s = step as SurveyStep
       return {
         ...s,
-        title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
+        title: mergeText(s.title, attrs),
+        description: mergeHtml(s.description, attrs),
         reasons: s.reasons.map((r) => mergeReason(r, attrs)),
       }
     }
@@ -99,8 +117,8 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       const s = step as OfferStep
       return {
         ...s,
-        title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
+        title: mergeText(s.title, attrs),
+        description: mergeHtml(s.description, attrs),
         offer: s.offer ? mergeOffer(s.offer, attrs) : undefined,
       }
     }
@@ -108,9 +126,9 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       const s = step as FeedbackStep
       return {
         ...s,
-        title: maybeMerge(s.title, attrs),
-        description: maybeMerge(s.description, attrs),
-        placeholder: maybeMerge(s.placeholder, attrs),
+        title: mergeText(s.title, attrs),
+        description: mergeHtml(s.description, attrs),
+        placeholder: mergeText(s.placeholder, attrs),
       }
     }
     case 'success':
@@ -119,13 +137,13 @@ function mergeStep(step: Step, attrs: MergeAttrs): Step {
       return step
     default: {
       const s = step as { title?: string; description?: string }
-      return { ...step, title: maybeMerge(s.title, attrs), description: maybeMerge(s.description, attrs) }
+      return { ...step, title: mergeText(s.title, attrs), description: mergeHtml(s.description, attrs) }
     }
   }
 }
 
 function mergeReason(r: ReasonConfig, attrs: MergeAttrs): ReasonConfig {
-  return { ...r, label: applyMergeFields(r.label, attrs) }
+  return { ...r, label: mergeText(r.label, attrs) }
 }
 
 // Standalone OfferSteps may arrive without copy (the step graph synthesizes
@@ -135,14 +153,18 @@ function mergeOffer(o: OfferConfig | OfferDecision, attrs: MergeAttrs): OfferCon
   return {
     ...o,
     copy: {
-      headline: applyMergeFields(o.copy.headline, attrs),
-      body: applyMergeFields(o.copy.body, attrs),
-      cta: applyMergeFields(o.copy.cta, attrs),
-      declineCta: applyMergeFields(o.copy.declineCta, attrs),
+      headline: mergeText(o.copy.headline, attrs),
+      body: mergeHtml(o.copy.body, attrs),
+      cta: mergeText(o.copy.cta, attrs),
+      declineCta: mergeText(o.copy.declineCta, attrs),
     },
   }
 }
 
-function maybeMerge(text: string | undefined, attrs: MergeAttrs): string | undefined {
-  return text ? applyMergeFields(text, attrs) : text
+function mergeHtml<T extends string | undefined>(text: T, attrs: MergeAttrs): T {
+  return (text ? applyMergeFields(text, attrs, { escapeValues: true }) : text) as T
+}
+
+function mergeText<T extends string | undefined>(text: T, attrs: MergeAttrs): T {
+  return (text ? applyMergeFields(text, attrs) : text) as T
 }

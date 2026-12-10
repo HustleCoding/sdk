@@ -153,12 +153,14 @@ export interface TrialExtensionOffer {
 
 export interface ContactOffer {
   type: 'contact'
+  /** Comes from flow config and is not validated; hosts should check with `isSafeUrl` before `window.open` or an `href`. */
   url?: string
   label?: string
 }
 
 export interface RedirectOffer {
   type: 'redirect'
+  /** Comes from flow config and is not validated; hosts should check with `isSafeUrl` before `window.open` or an `href`. */
   url: string
   label: string
 }

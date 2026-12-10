@@ -39,4 +39,34 @@ describe('server render then hydrate in a Spanish browser', () => {
     expect(recoverable).toEqual([])
     expect(errors).not.toHaveBeenCalled()
   })
+
+  it('hydrates an HTML description and renders it after hydration', async () => {
+    const flow = (
+      <CancelFlow
+        {...props}
+        steps={[
+          {
+            type: 'survey',
+            description: '<p><strong>Hi</strong></p>',
+            reasons: [{ id: 'a', label: 'Too expensive' }],
+          },
+        ]}
+      />
+    )
+    const html = renderToString(flow)
+    expect(html).not.toContain('<strong>Hi</strong>')
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const recoverable: unknown[] = []
+    const container = document.createElement('div')
+    container.innerHTML = html
+    document.body.appendChild(container)
+
+    await act(async () => {
+      hydrateRoot(container, flow, { onRecoverableError: (err) => recoverable.push(err) })
+    })
+
+    expect(recoverable).toEqual([])
+    expect(errors).not.toHaveBeenCalled()
+    expect(container.querySelector('.ck-step-description strong')).toHaveTextContent('Hi')
+  })
 })

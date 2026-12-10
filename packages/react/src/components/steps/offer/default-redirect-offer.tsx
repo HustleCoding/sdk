@@ -1,6 +1,6 @@
 import { defaultMessages } from '../../../core/messages'
 import type { OfferDecision, OfferStepProps } from '../../../core/types'
-import { cn } from '../../../core/utils'
+import { cn, isSafeUrl } from '../../../core/utils'
 import { RichText } from '../../rich-text'
 
 export function DefaultRedirectOffer({ title, description, offer, onDecline, classNames, messages }: OfferStepProps) {
@@ -16,10 +16,12 @@ export function DefaultRedirectOffer({ title, description, offer, onDecline, cla
 
       <div className={cn('ck-offer-card', classNames?.card)}>
         <div className="ck-offer-details">
-          <a href={url} target="_blank" rel="noopener noreferrer" className="ck-redirect-link">
-            <span>{msg.offer.acceptCta.redirect || offer.copy.cta}</span>
-            <ExternalIcon />
-          </a>
+          {isSafeUrl(url) && (
+            <a href={url} target="_blank" rel="noopener noreferrer" className="ck-redirect-link">
+              <span>{msg.offer.acceptCta.redirect || offer.copy.cta}</span>
+              <ExternalIcon />
+            </a>
+          )}
         </div>
         <button type="button" className={cn('ck-button-link', classNames?.declineButton)} onClick={onDecline}>
           {msg.offer.declineCta || offer.copy.declineCta}

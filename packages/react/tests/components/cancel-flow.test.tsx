@@ -52,6 +52,24 @@ describe('CancelFlow', () => {
     expect(screen.getByText('Missing features')).toBeInTheDocument()
   })
 
+  it('renders customer merge values as text in HTML descriptions', () => {
+    const customerName = '<img src=x onerror=alert(1)>'
+    renderFlow({
+      customer: { id: 'cus_1', name: customerName },
+      steps: [
+        {
+          type: 'survey',
+          description: 'Hi {{CUSTOMER_NAME.FIRST|there}}',
+          reasons: [{ id: 'r1', label: 'Too expensive' }],
+        },
+      ],
+    })
+
+    const description = document.querySelector('.ck-step-description')
+    expect(description?.querySelector('img')).not.toBeInTheDocument()
+    expect(description).toHaveTextContent(`Hi ${customerName}`)
+  })
+
   it('renders inside a modal with dialog role', () => {
     renderFlow()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
