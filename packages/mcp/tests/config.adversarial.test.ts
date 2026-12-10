@@ -178,12 +178,21 @@ describe('loadHttpRequestConfig — bearer / key precedence', () => {
     expect(cfg.auth).toEqual({ kind: 'data-api-key', appId: 'app_h', apiKey: 'hk' })
   })
 
-  it('falls back fully to env when no useful headers', () => {
-    const cfg = loadHttpRequestConfig(new Headers(), {
-      CHURNKEY_APP_ID: 'app_env',
-      CHURNKEY_API_KEY: 'env_key',
-    })
-    expect(cfg.auth).toEqual({ kind: 'data-api-key', appId: 'app_env', apiKey: 'env_key' })
+  it('requires request credentials even when credentials are set in the environment', () => {
+    expect(() =>
+      loadHttpRequestConfig(new Headers(), {
+        CHURNKEY_APP_ID: 'app_env',
+        CHURNKEY_API_KEY: 'env_key',
+      }),
+    ).toThrow(/credentials/i)
+  })
+
+  it('does not use CHURNKEY_API_KEY when the request only provides an app id', () => {
+    expect(() =>
+      loadHttpRequestConfig(new Headers({ 'x-ck-app': 'app_h' }), {
+        CHURNKEY_API_KEY: 'env_key',
+      }),
+    ).toThrow(/credentials/i)
   })
 
   it('throws when app id missing', () => {

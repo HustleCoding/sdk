@@ -2,6 +2,13 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Security
+
+- HTTP requests must carry their own credentials; the server no longer uses `CHURNKEY_API_KEY` from the environment.
+- When `CHURNKEY_MCP_ALLOWED_HOSTS` is unset, HTTP requests accept only loopback `Host` headers.
+
 ## 2.6.0 - 2026-12-09
 
 ### Added
