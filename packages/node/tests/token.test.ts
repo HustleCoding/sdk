@@ -18,13 +18,14 @@ function decode(token: string): DecodedToken {
   return JSON.parse(Buffer.from(token.slice(3), 'base64url').toString()) as DecodedToken
 }
 
-function expectedSignature(payload: DecodedToken): string {
+function expectedSignature(payload: DecodedToken, key = apiKey): string {
   const canonical = JSON.stringify(['ck_token_v1', payload.a, payload.c, payload.s ?? null, payload.m, payload.t])
-  return createHmac('sha256', apiKey).update(canonical).digest('hex')
+  const signingKey = createHmac('sha256', key).update('churnkey-session-token-v1').digest()
+  return createHmac('sha256', signingKey).update(canonical).digest('hex')
 }
 
-function client() {
-  return new Churnkey({ appId: 'app_A', apiKey })
+function client(key = apiKey) {
+  return new Churnkey({ appId: 'app_A', apiKey: key })
 }
 
 beforeEach(() => {
@@ -55,7 +56,20 @@ describe('createToken', () => {
     expect(payload.g).toBe(expectedSignature(payload))
   })
 
-  it('detects changes to subscription, mode, issued-at, or app ID without changing h', () => {
+  it('matches fixed signature vectors', () => {
+    const vectorClient = client('sk_test_vector')
+    const withSubscription = decode(
+      vectorClient.createToken({ customerId: 'cus_123', subscriptionId: 'sub_A', mode: 'live' }),
+    )
+    const withoutSubscription = decode(vectorClient.createToken({ customerId: 'cus_123', mode: 'test' }))
+
+    expect(withSubscription.t).toBe(1767323045000)
+    expect(withSubscription.g).toBe('1a75adfb74426c778545ab70f29ba267481e5a5ee0f5b00889c4c51bafc0fd4d')
+    expect(withoutSubscription.t).toBe(1767323045000)
+    expect(withoutSubscription.g).toBe('d06e5a625d76617c10870267365aa5183d2e6e42a4c4aa04be7cb49e8ec2f317')
+  })
+
+  it('changes the MAC when subscription, mode, issued-at, or app ID changes', () => {
     const payload = decode(client().createToken({ customerId: 'cus_123', subscriptionId: 'sub_A' }))
     const tamperedPayloads = [
       { ...payload, s: 'sub_B' },
@@ -64,17 +78,18 @@ describe('createToken', () => {
       { ...payload, a: 'app_B' },
     ]
 
+    expect(payload.g).toBe(expectedSignature(payload))
     for (const tampered of tamperedPayloads) {
-      expect(tampered.h).toBe(payload.h)
       expect(expectedSignature(tampered)).not.toBe(payload.g)
     }
   })
 
-  it('uses a signature distinct from h and changes it when the subscription changes', () => {
+  it('uses a separate MAC from h and changes it when the subscription changes', () => {
     const first = decode(client().createToken({ customerId: 'cus_123', subscriptionId: 'sub_A' }))
     const second = decode(client().createToken({ customerId: 'cus_123', subscriptionId: 'sub_B' }))
 
     expect(first.g).not.toBe(first.h)
+    expect(first.h).toBe(second.h)
     expect(first.g).not.toBe(second.g)
   })
 })
