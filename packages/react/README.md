@@ -319,7 +319,7 @@ Churnkey sends pairs only to a UI that shows both offers. With your own `Offer` 
 
 ### Passing customer/subscription data alongside a token
 
-You can pass `customer` and `subscriptions` together with `session` to enrich the session record with client-side data Churnkey doesn't already have (custom metadata, current plan price, etc.). The token's signed customer ID stays authoritative; direct data fills in the gaps.
+You can pass `customer` and `subscriptions` together with `session` to enrich the session record with client-side data Churnkey doesn't already have (custom metadata, current plan price, etc.). The customer ID from the token takes precedence over a supplied `customer.id`; direct data fills in the gaps.
 
 ```tsx
 <CancelFlow

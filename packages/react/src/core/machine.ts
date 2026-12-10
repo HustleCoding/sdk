@@ -944,8 +944,8 @@ export class CancelFlowMachine {
     const customAttributes = this.customerAttributes
       ? { ...direct?.customAttributes, ...this.customerAttributes }
       : direct?.customAttributes
-    // Token identifies the customer authoritatively; direct data fills in
-    // extras (email, plan, metadata) but never overrides id/subscriptionId.
+    // Token customerId and subscriptionId take precedence over direct data,
+    // which fills in extras (email, plan, metadata).
     if (this.creds) {
       return { ...direct, customAttributes, id: this.creds.customerId, subscriptionId: this.creds.subscriptionId }
     }

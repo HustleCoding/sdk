@@ -2,6 +2,17 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Expect breaking changes in minor versions while we're pre-1.0.
 
+## Unreleased
+
+### Added
+
+- `SessionCredentials.signature` exposes the token's `g` field as opaque data that the browser does not verify.
+
+### Changed
+
+- `decodeSessionToken` rejects a malformed `g`, and invalid session tokens now surface as `loadError` from `useCancelFlow` / `<CancelFlow>` instead of throwing during render.
+- Documentation no longer describes the token's mode as server-signed.
+
 ## 0.12.0 - 2026-12-02
 
 ### Added
@@ -160,7 +171,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Expect 
 
 ### Changed
 
-- `decodeSessionToken` throws on an unrecognized mode instead of treating it as `'live'`. A missing mode still defaults to `'live'`. The old coercion meant a token signed with a mode this package didn't know about would run the flow against live billing — it now fails loudly instead. If you mint tokens with `@churnkey/node`, upgrade both packages together.
+- `decodeSessionToken` throws on an unrecognized mode instead of treating it as `'live'`. A missing mode still defaults to `'live'`. The old coercion meant a token carrying a mode this package didn't know about would run the flow against live billing — it now fails loudly instead. If you mint tokens with `@churnkey/node`, upgrade both packages together.
 
 ## 0.5.0 — 2026-06-10
 
@@ -296,7 +307,7 @@ First public release.
   - **Local** — no Churnkey account, no network. Steps in code, billing in your callbacks.
   - **Analytics** — add `appId` + `customer` and sessions are recorded for save-rate, cancellation reasons, and offer performance. Billing still runs in your handlers. Pass `subscriptions` to enrich sessions with plan and price.
   - **Token** — generate a session token server-side with `@churnkey/node`, pass `session={token}`. Step config comes from the dashboard; Churnkey executes billing actions on your provider. Local handlers can override individual actions.
-- `mode: 'live' | 'test'` separates staging from production analytics. The signed token's mode wins in token mode.
+- `mode: 'live' | 'test'` separates staging from production analytics. The token's mode takes precedence in token mode.
 - Three entry points for tree-shaking: `@churnkey/react`, `@churnkey/react/headless`, `@churnkey/react/core`. Stylesheet at `@churnkey/react/styles.css`. Ships ESM + CJS, type declarations, and source maps.
 
 ### Notes

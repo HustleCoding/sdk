@@ -823,7 +823,7 @@ export interface CancelFlowProps extends FlowCallbacks {
   session?: string
   steps?: Step[]
   apiBaseUrl?: string
-  /** See FlowConfig.mode. Ignored in token mode (the token is authoritative). */
+  /** See FlowConfig.mode. Ignored in token mode; the token's mode takes precedence. */
   mode?: Mode
   /** See FlowConfig.i18n. */
   i18n?: I18nConfig
