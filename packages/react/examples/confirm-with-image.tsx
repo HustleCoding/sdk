@@ -21,6 +21,7 @@
  * Replace `<FeaturedPanel />` with an `<img>` to use a real photo. Edit
  * FEATURES and ROW_PALETTE for your own data and brand colors.
  */
+import { RichText } from '@churnkey/react'
 import type { ConfirmStepProps } from '@churnkey/react/core'
 
 const FEATURES: { name: string; count: number; icon: 'star' | 'shield' | 'square' }[] = [
@@ -93,7 +94,7 @@ export function ConfirmWithImage({
           {title}
         </h2>
         {description && (
-          <p
+          <div
             style={{
               fontSize: 13.5,
               color: 'var(--ck-color-text-secondary)',
@@ -101,8 +102,8 @@ export function ConfirmWithImage({
               lineHeight: 1.5,
             }}
           >
-            {description}
-          </p>
+            <RichText html={description} as="div" />
+          </div>
         )}
 
         <ul

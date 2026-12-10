@@ -16,6 +16,7 @@
  * The picked face id lands on `customStepResults['nps']` in the recorded
  * session. Edit the FACES array to change labels or characters.
  */
+import { RichText } from '@churnkey/react'
 import type { CustomStepProps } from '@churnkey/react/core'
 import { useState } from 'react'
 
@@ -34,7 +35,7 @@ export function NpsWithFaces({ step, onNext }: CustomStepProps) {
   return (
     <div className="ck-step">
       <h2 className="ck-step-title">{title}</h2>
-      {step.description && <p className="ck-step-description">{step.description}</p>}
+      {step.description && <RichText html={step.description} className="ck-step-description" />}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 24 }}>
         {FACES.map((f) => {

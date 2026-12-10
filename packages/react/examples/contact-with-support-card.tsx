@@ -13,6 +13,7 @@
  * Edit the SUPPORT constant for your own team's info — name, SLA copy,
  * avatar character/icon.
  */
+import { RichText } from '@churnkey/react'
 import type { OfferStepProps } from '@churnkey/react/core'
 
 const SUPPORT = {
@@ -35,7 +36,7 @@ export function ContactWithSupportCard({
   return (
     <div className="ck-step ck-step-offer">
       {headline && <h2 className="ck-step-title">{headline}</h2>}
-      {body && <p className="ck-step-description">{body}</p>}
+      {body && <RichText html={body} className="ck-step-description" />}
 
       <div className="ck-offer-card">
         <div
