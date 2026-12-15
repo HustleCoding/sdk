@@ -727,6 +727,31 @@ describe('per-offer success copy', () => {
     expect(screen.getByText("We're so happy you're still here.")).toBeInTheDocument()
   })
 
+  it('keeps the weekly pause date and length consistent from offer through confirmation', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2027, 0, 4, 12))
+      const user = userEvent.setup()
+      const { onAccept } = renderFlow({
+        steps: [
+          { type: 'offer', offer: { type: 'pause', months: 2, interval: 'week' } },
+          { type: 'confirm' },
+          { type: 'success' },
+        ],
+      })
+      expect(screen.queryByText(/up to 2 months/)).not.toBeInTheDocument()
+      expect(screen.getByText('January 11')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '1 week' })).toHaveAttribute('aria-pressed', 'true')
+      await user.click(screen.getByRole('button', { name: '2 weeks' }))
+      expect(screen.getByText('January 18')).toBeInTheDocument()
+      await user.click(screen.getByText('Pause subscription'))
+      expect(await screen.findByText("You won't be billed again until Jan 18, 2027.")).toBeInTheDocument()
+      expect(onAccept.mock.calls[0]?.[0]).toMatchObject({ interval: 'week', result: { months: 2 } })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('accepting a pause shows the resume date', async () => {
     const user = userEvent.setup()
     renderFlow({ steps: offerSteps })
@@ -849,6 +874,38 @@ describe('a pair of offers in token mode', () => {
       headers: (path: string) => call(path)?.[1]?.headers as Record<string, string>,
     }
   }
+
+  it('shows a weekly pause in a pair and sends the selected weeks unchanged', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2027, 0, 4, 12))
+      const user = userEvent.setup()
+      const requests = stubPairFetch(
+        {
+          type: 'pause',
+          decisionId: 'p1',
+          months: 2,
+          interval: 'week',
+          copy,
+          stackedOffer: { type: 'discount', decisionId: 'd1', couponId: 'PAIR20', percentOff: 20, copy },
+        },
+        [
+          { offerType: 'PAUSE', status: 'APPLIED' },
+          { offerType: 'DISCOUNT', status: 'SCHEDULED' },
+        ],
+      )
+      render(<CancelFlow session={sessionToken()} />)
+      await screen.findByText('Pause your subscription')
+      expect(screen.getByText(/January 11/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '2 weeks' }))
+      expect(screen.getByText(/January 18/)).toBeInTheDocument()
+      await user.click(screen.getByText('Accept both offers'))
+      await screen.findByText('Offers applied.')
+      expect(requests.body('cancel-flow/actions/stacked').pause).toEqual({ duration: 2, interval: 'week' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('shows both offers, accepts them in one request and says when the second one starts', async () => {
     const user = userEvent.setup()

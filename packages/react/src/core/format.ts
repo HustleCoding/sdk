@@ -104,6 +104,24 @@ function localeDate(date: Date, locale: string | undefined, options: Intl.DateTi
   }
 }
 
+// The SDK's historical 'months' field is a count in the offer's interval.
+export function pauseResumeDate(count: number, interval: 'week' | 'month' = 'month'): Date {
+  const date = new Date()
+  if (interval === 'week') date.setDate(date.getDate() + 7 * count)
+  else date.setMonth(date.getMonth() + count)
+  return date
+}
+
+export function formatWeeks(count: number, locale = 'en'): string {
+  const label = (tag: string) =>
+    new Intl.NumberFormat(tag, { style: 'unit', unit: 'week', unitDisplay: 'long' }).format(count)
+  try {
+    return label(locale)
+  } catch {
+    return label('en')
+  }
+}
+
 /** "Apr 30, 2026" — used for resume dates and other full-date contexts. */
 export function formatShortDate(date: Date, locale?: string): string {
   return localeDate(date, locale, { month: 'short', day: 'numeric', year: 'numeric' })

@@ -1,4 +1,4 @@
-import { formatPriceFromMinor } from '../../../core/format'
+import { formatPriceFromMinor, formatWeeks } from '../../../core/format'
 import { type CancelFlowMessages, formatMessage } from '../../../core/messages'
 import type { OfferClassNames, PlanOption } from '../../../core/types'
 import { cn } from '../../../core/utils'
@@ -29,12 +29,16 @@ export function pauseResumeParts(template: string): [string, string] | null {
 
 export function PauseChips({
   max,
+  interval,
+  locale,
   months,
   onSelect,
   classNames,
   msg,
 }: {
   max: number
+  interval?: 'month' | 'week'
+  locale?: string
   months: number
   onSelect: (months: number) => void
   classNames?: OfferClassNames
@@ -50,7 +54,7 @@ export function PauseChips({
           className={cn('ck-pause-chip', m === months && 'ck-pause-chip--selected')}
           aria-pressed={m === months}
         >
-          {m} {m === 1 ? msg.common.month : msg.common.months}
+          {interval === 'week' ? formatWeeks(m, locale) : `${m} ${m === 1 ? msg.common.month : msg.common.months}`}
         </button>
       ))}
     </div>
