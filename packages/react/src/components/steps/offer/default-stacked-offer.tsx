@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { discountPhrase, formatMonthDayLong, formatPriceFromMinor } from '../../../core/format'
+import { discountPhrase, formatMonthDayLong, formatPriceFromMinor, pauseResumeDate } from '../../../core/format'
 import { type CancelFlowMessages, defaultMessages, formatMessage } from '../../../core/messages'
 import type { OfferDecision, OfferStepProps, PlanOption } from '../../../core/types'
 import { cn } from '../../../core/utils'
@@ -8,6 +8,7 @@ import { PauseChips, PlanRows, pauseResumeLine } from './offer-controls'
 
 type PartDecision = OfferDecision & {
   months?: number
+  interval?: 'week' | 'month'
   plans?: PlanOption[]
   days?: number
   percentOff?: number
@@ -45,8 +46,7 @@ export function DefaultStackedOffer({
   const headline = title ?? offer.copy.headline
   const body = description ?? offer.copy.body
   const timing = secondOfferTiming(offer.type, msg)
-  const resume = new Date()
-  resume.setMonth(resume.getMonth() + months)
+  const resume = pauseResumeDate(months, pause?.interval)
 
   const accept = () =>
     onAccept({ ...(pause && { months }), ...(plans && selectedPlanId && { planId: selectedPlanId }) })
@@ -72,6 +72,8 @@ export function DefaultStackedOffer({
                   {(part.months ?? 1) > 1 && (
                     <PauseChips
                       max={part.months ?? 1}
+                      interval={part.interval}
+                      locale={locale}
                       months={months}
                       onSelect={setMonths}
                       classNames={classNames}

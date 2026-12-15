@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { formatMonthDayLong } from '../../../core/format'
+import { formatMonthDayLong, pauseResumeDate } from '../../../core/format'
 import { defaultMessages } from '../../../core/messages'
-import type { OfferDecision, OfferStepProps } from '../../../core/types'
+import type { OfferDecision, OfferStepProps, PauseOffer } from '../../../core/types'
 import { cn } from '../../../core/utils'
 import { RichText } from '../../rich-text'
 import { PauseChips, pauseResumeLine, pauseResumeParts } from './offer-controls'
@@ -18,15 +18,14 @@ export function DefaultPauseOffer({
   locale,
 }: OfferStepProps) {
   const msg = messages ?? defaultMessages
-  const o = offer as OfferDecision & { months: number }
+  const o = offer as OfferDecision & PauseOffer
   const max = Math.max(1, o.months)
   const [months, setMonths] = useState<number>(1)
 
   const headline = title ?? offer.copy.headline
   const body = description ?? offer.copy.body
 
-  const resume = new Date()
-  resume.setMonth(resume.getMonth() + months)
+  const resume = pauseResumeDate(months, o.interval)
   const resumeDate = formatMonthDayLong(resume, locale)
   const parts = pauseResumeParts(msg.offer.pauseEyebrow)
 
@@ -45,7 +44,17 @@ export function DefaultPauseOffer({
         ) : (
           <div className="ck-pause-eyebrow">{pauseResumeLine(msg.offer.pauseEyebrow, resumeDate)}</div>
         )}
-        {max > 1 && <PauseChips max={max} months={months} onSelect={setMonths} classNames={classNames} msg={msg} />}
+        {max > 1 && (
+          <PauseChips
+            max={max}
+            interval={o.interval}
+            locale={locale}
+            months={months}
+            onSelect={setMonths}
+            classNames={classNames}
+            msg={msg}
+          />
+        )}
       </div>
       <button
         type="button"

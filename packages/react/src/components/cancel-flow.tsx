@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect } from 'react'
-import { formatPeriodEnd, formatShortDate } from '../core/format'
+import { formatPeriodEnd, formatShortDate, pauseResumeDate } from '../core/format'
 import type { CancelFlowMachine } from '../core/machine'
 import { type CancelFlowMessages, formatMessage, type SavedOfferCopy, selectTiming } from '../core/messages'
 import type {
@@ -432,12 +432,7 @@ function pauseResumeDescription(
   if (offer?.type !== 'pause') return undefined
   const months = offer.result?.months
   if (typeof months !== 'number' || months < 1) return undefined
-  const resume = new Date()
-  if ((offer as { interval?: 'month' | 'week' }).interval === 'week') {
-    resume.setDate(resume.getDate() + months * 7)
-  } else {
-    resume.setMonth(resume.getMonth() + months)
-  }
+  const resume = pauseResumeDate(months, 'interval' in offer ? offer.interval : undefined)
   return formatMessage(messages.success.saved.pause.resumeDescription, {
     resumeDate: formatShortDate(resume, locale),
   })

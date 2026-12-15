@@ -4,6 +4,7 @@
 // as DirectPrice[], so this layer is a pure shape projection.
 
 import type { SdkConfig, SdkCustomOffer, SdkDiscountOffer, SdkOffer, SdkReason, SdkStep } from './api-types'
+import { formatWeeks } from './format'
 import { type CancelFlowMessages, formatMessage, formatPlural } from './messages'
 import type { BuiltInOfferConfig, OfferConfig, OfferCopy, OfferDecision, ReasonConfig, Step } from './types'
 import { BUILT_IN_OFFER_TYPES } from './utils'
@@ -173,6 +174,12 @@ export function defaultOfferCopy(offer: OfferConfig, messages: CancelFlowMessage
       }
     }
     case 'pause': {
+      // The catalog's pause body names months in every language. Don't present it for week offers.
+      if (o.interval === 'week') {
+        const first = formatWeeks(1, locale)
+        const body = o.months > 1 ? `${first} – ${formatWeeks(o.months, locale)}` : first
+        return { ...text.pause, body, declineCta }
+      }
       return { ...text.pause, body: formatPlural(text.pause.body, o.months, locale), declineCta }
     }
     case 'plan_change':
